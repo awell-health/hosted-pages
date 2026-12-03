@@ -12,6 +12,7 @@ import {
   captureHostedSessionError,
   serializeError,
 } from '../../utils/errors'
+import { toActivityLogContext } from '../../utils/activityLogContext'
 import { LogEvent, logger } from '../../utils/logging'
 import { useHostedSession } from '../useHostedSession'
 import type { Activity, AnswerInput } from './types'
@@ -51,9 +52,7 @@ export const useSubmitForm = (activity: Activity): UseFormActivityHook => {
     logger.info(
       `Trying to submit a form response for activity ${activity.object.name}`,
       LogEvent.FORM_SUBMITTING,
-      {
-        activity,
-      }
+      toActivityLogContext(activity)
     )
     try {
       const { errors } = await submitFormResponse({
@@ -73,9 +72,7 @@ export const useSubmitForm = (activity: Activity): UseFormActivityHook => {
       logger.info(
         `Form response ${activity.object.name} submitted successfully`,
         LogEvent.FORM_SUBMITTED,
-        {
-          activity,
-        }
+        toActivityLogContext(activity)
       )
       setIsSubmitting(false)
 
@@ -97,13 +94,12 @@ export const useSubmitForm = (activity: Activity): UseFormActivityHook => {
           activityId: activity.id,
           originalError: error,
           contexts: {
-            activity,
+            activity: toActivityLogContext(activity),
             form: {
-              response: JSON.stringify(variables),
+              answer_count: response?.length,
             },
             graphql: {
               query: 'SubmitFormResponse',
-              variables: JSON.stringify(variables),
             },
           },
         }
@@ -113,8 +109,8 @@ export const useSubmitForm = (activity: Activity): UseFormActivityHook => {
         `Failed to submit form response for activity ${activity.object.name}`,
         LogEvent.FORM_SUBMISSION_FAILED,
         {
-          response,
-          activity,
+          ...toActivityLogContext(activity),
+          answer_count: response?.length,
           error: serializeError(error),
         }
       )
