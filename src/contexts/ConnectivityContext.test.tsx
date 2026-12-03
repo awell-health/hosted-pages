@@ -47,7 +47,7 @@ interface Harness {
 
 /** Registers a polling task the same way pages/index.tsx does. */
 const renderConnectivity = (): Harness => {
-  const start = vi.fn<[PollingMode], void>()
+  const start = vi.fn<(mode: PollingMode) => void>()
   const stop = vi.fn()
 
   const Consumer = () => {

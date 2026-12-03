@@ -6,9 +6,9 @@ import { FC, useCallback, useEffect, useMemo, useState } from 'react'
 import useLocalStorage from 'use-local-storage'
 import { useEvaluateFormRules } from '../../hooks/useEvaluateFormRules'
 import { useFileUpload } from '../../hooks/useFileUpload'
+import { useFormProgressTracking } from '../../hooks/useFormProgressTracking'
 import { useHostedSession } from '../../hooks/useHostedSession'
 import { useSubmitForm } from '../../hooks/useSubmitForm'
-import { masker } from '../../services/ErrorReporter'
 import { useGraphQLRequestLifecycle } from '../../services/graphql'
 import * as Sentry from '@sentry/nextjs'
 import { ErrorPage } from '../ErrorPage'
@@ -93,6 +93,14 @@ export const Form: FC<FormProps> = ({ activity }) => {
    */
   const [initialAnswersFromLocalStorage] = useState(persistedFormAnswers)
 
+  const autosaveAnswers = branding?.hosted_page_autosave ?? true
+  const progress = useFormProgressTracking({
+    activity,
+    questions: form?.questions ?? [],
+    storedAnswers: initialAnswersFromLocalStorage,
+    answersObservable: autosaveAnswers,
+  })
+
   const handleEvaluateFormRules = useCallback(
     async (
       response: Array<AnswerInput>
@@ -104,14 +112,17 @@ export const Form: FC<FormProps> = ({ activity }) => {
       Sentry.logger?.info('Evaluating form rules', {
         category: 'evaluate_form_rules',
         form_id: activity.object.id,
-        response: masker(response),
+        answer_count: response?.length,
         session_id: session?.id,
         organization_slug: session?.organization_slug,
       })
-      return evaluateFormRules(response)
+      const results = await evaluateFormRules(response)
+      progress.onRuleResults(results)
+      return results
     },
     [
       evaluateFormRules,
+      progress,
       activity.object.id,
       session?.id,
       session?.organization_slug,
@@ -162,20 +173,23 @@ export const Form: FC<FormProps> = ({ activity }) => {
       Sentry.logger?.info('Submitting form', {
         category: 'submit_form',
         form_id: activity.object.id,
-        response: masker(response),
+        answer_count: response?.length,
         session_id: session?.id,
         organization_slug: session?.organization_slug,
       })
 
+      progress.onSubmitAttempt()
       const isSubmitted = await onSubmit(response)
 
       if (isSubmitted) {
+        progress.onSubmitted()
         // Clear the persisted answers from local storage after successful submission
         setPersistedFormAnswers(undefined)
       }
     },
     [
       onSubmit,
+      progress,
       activity.object.id,
       setPersistedFormAnswers,
       session?.id,
@@ -186,12 +200,13 @@ export const Form: FC<FormProps> = ({ activity }) => {
 
   const handleOnAnswersChange = useCallback(
     (response: string): void => {
+      progress.onAnswersChange(response)
       // Update the live answers in local storage whenever they change
       if (response !== persistedFormAnswers) {
         setPersistedFormAnswers(response)
       }
     },
-    [persistedFormAnswers, setPersistedFormAnswers]
+    [persistedFormAnswers, setPersistedFormAnswers, progress]
   )
 
   const handleFileUpload = useCallback(
@@ -355,7 +370,7 @@ export const Form: FC<FormProps> = ({ activity }) => {
             evaluateDisplayConditions={handleEvaluateFormRulesDebounced}
             storedAnswers={initialAnswersFromLocalStorage}
             onAnswersChange={handleOnAnswersChange}
-            autosaveAnswers={branding?.hosted_page_autosave ?? true}
+            autosaveAnswers={autosaveAnswers}
             onFileUpload={handleFileUpload}
           />
         )}
@@ -370,7 +385,7 @@ export const Form: FC<FormProps> = ({ activity }) => {
             storedAnswers={initialAnswersFromLocalStorage}
             onAnswersChange={handleOnAnswersChange}
             autoProgress={branding?.hosted_page_auto_progress ?? false}
-            autosaveAnswers={branding?.hosted_page_autosave ?? true}
+            autosaveAnswers={autosaveAnswers}
             showProgressBar={theme.form.showProgressBar}
             onFileUpload={handleFileUpload}
           />
