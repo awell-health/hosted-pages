@@ -13,20 +13,36 @@ vi.mock('../../utils/logging', async (importOriginal) => {
   }
 })
 
+const required = { questionConfig: { mandatory: true } }
+const optional = { questionConfig: { mandatory: false } }
+
 const questions = [
   { id: 'intro', key: 'INTRO', questionType: QuestionType.NoInput },
-  { id: 'q-weight', key: 'POIDS', questionType: QuestionType.Input },
-  { id: 'q-height', key: 'TAILLE', questionType: QuestionType.Input },
+  {
+    id: 'q-weight',
+    key: 'POIDS',
+    questionType: QuestionType.Input,
+    ...required,
+  },
+  // Height is optional, so it never counts as a required question left empty.
+  {
+    id: 'q-height',
+    key: 'TAILLE',
+    questionType: QuestionType.Input,
+    ...optional,
+  },
   {
     id: 'q-allergy',
     key: 'ALLERGIES_BOOL',
     questionType: QuestionType.MultipleChoice,
+    ...required,
   },
   {
     id: 'q-allergy-list',
     key: 'ALLERGIES_LIST',
     questionType: QuestionType.Input,
     rule: { id: 'rule-1' },
+    ...required,
   },
 ]
 
@@ -259,6 +275,111 @@ describe('useFormProgressTracking', () => {
     })
     expect(abandoned).not.toHaveProperty('answered_count')
     expect(abandoned).not.toHaveProperty('first_unanswered_question_key')
+  })
+
+  it('counts only required questions as required-and-unanswered', () => {
+    const { result } = render()
+
+    act(() => {
+      result.current.onRuleResults([
+        { question_id: 'q-allergy-list', rule_id: 'rule-1', satisfied: false },
+      ])
+      result.current.onAnswersChange(JSON.stringify({ 'q-weight': 70 }))
+    })
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'))
+    })
+
+    // Unanswered and visible: TAILLE (optional) and ALLERGIES_BOOL (required).
+    expect(loggedWith(LogEvent.FORM_ABANDONED)[0]).toMatchObject({
+      unanswered_visible_count: 2,
+      required_unanswered_count: 1,
+      first_required_unanswered_question_key: 'ALLERGIES_BOOL',
+      validation_failed_count: 0,
+    })
+  })
+
+  it('logs FORM_VALIDATION_FAILED with the blocking question keys and reasons', () => {
+    const { result } = render()
+
+    act(() => {
+      result.current.onAnswersChange(
+        JSON.stringify({ 'q-weight': 'SECRET-ANSWER' })
+      )
+      result.current.onValidationError([
+        { id: 'q-allergy', type: 'REQUIRED', error: 'Réponse obligatoire' },
+        { id: 'q-height', type: 'OUT_OF_RANGE', error: 'Hors limites' },
+      ])
+    })
+
+    const [failed] = loggedWith(LogEvent.FORM_VALIDATION_FAILED)
+    expect(failed).toMatchObject({
+      activity_id: 'act-1',
+      form_release_id: 'rel-1',
+      failed_question_count: 2,
+      failed_question_keys: 'ALLERGIES_BOOL,TAILLE',
+      error_types: 'OUT_OF_RANGE,REQUIRED',
+      validation_failure_number: 1,
+      answered_count: 1,
+    })
+    expect(failed.time_on_form_ms).toEqual(expect.any(Number))
+    // Neither the answers nor the translated message shown to the patient.
+    const everything = JSON.stringify(vi.mocked(logger.info).mock.calls)
+    expect(everything).not.toContain('SECRET-ANSWER')
+    expect(everything).not.toContain('Réponse obligatoire')
+  })
+
+  it('numbers repeated validation failures and reports the total on leaving', () => {
+    const { result } = render()
+
+    act(() => {
+      result.current.onValidationError([{ id: 'q-allergy', type: 'REQUIRED' }])
+      result.current.onValidationError([{ id: 'q-allergy', type: 'REQUIRED' }])
+    })
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'))
+    })
+
+    expect(
+      loggedWith(LogEvent.FORM_VALIDATION_FAILED).map(
+        (c) => c.validation_failure_number
+      )
+    ).toEqual([1, 2])
+    expect(loggedWith(LogEvent.FORM_ABANDONED)[0]).toMatchObject({
+      validation_failed_count: 2,
+      submit_attempted: false,
+    })
+  })
+
+  it('does not report a form that was submitted after failing validation', () => {
+    const { result, unmount } = render()
+
+    act(() => {
+      result.current.onValidationError([{ id: 'q-allergy', type: 'REQUIRED' }])
+      result.current.onSubmitAttempt()
+      result.current.onSubmitted()
+    })
+    unmount()
+
+    expect(loggedWith(LogEvent.FORM_VALIDATION_FAILED)).toHaveLength(1)
+    expect(loggedWith(LogEvent.FORM_ABANDONED)).toHaveLength(0)
+  })
+
+  it('ignores an empty validation error list and unknown question ids', () => {
+    const { result } = render()
+
+    act(() => {
+      result.current.onValidationError([])
+      result.current.onValidationError([{ id: 'not-in-form' }])
+    })
+
+    const failures = loggedWith(LogEvent.FORM_VALIDATION_FAILED)
+    expect(failures).toHaveLength(1)
+    expect(failures[0]).toMatchObject({
+      failed_question_count: 1,
+      failed_question_keys: '',
+      error_types: '',
+    })
   })
 
   it('ignores malformed autosave data', () => {
