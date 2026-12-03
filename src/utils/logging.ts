@@ -15,6 +15,8 @@ export enum LogEvent {
   FORM_VIEWED = 'FORM_VIEWED',
   /** The patient left an unsubmitted form: how far they got and where they stopped. */
   FORM_ABANDONED = 'FORM_ABANDONED',
+  /** Validation stopped the patient: which questions blocked them and why. */
+  FORM_VALIDATION_FAILED = 'FORM_VALIDATION_FAILED',
 
   SESSION_ONGOING = 'SESSION_ONGOING',
   SESSION_EXPIRED = 'SESSION_EXPIRED',

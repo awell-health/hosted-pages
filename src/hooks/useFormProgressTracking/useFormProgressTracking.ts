@@ -15,8 +15,9 @@ import { LogEvent, logger } from '../../utils/logging'
  * and nothing more: no way to tell a patient who stalled on question 3 from one
  * who answered 40 questions and could not get past validation.
  *
- * Only question keys (form-definition data, e.g. `POIDS`) and counts are
- * logged. Answer values stay in memory and are never attached to a log.
+ * Only question keys (form-definition data, e.g. `POIDS`), error types and
+ * counts are logged. Answer values stay in memory and are never attached to a
+ * log; neither is the translated error message shown to the patient.
  */
 
 interface TrackedQuestion {
@@ -24,6 +25,16 @@ interface TrackedQuestion {
   key: string
   questionType?: QuestionType | null
   rule?: unknown
+  questionConfig?: { mandatory?: boolean | null } | null
+}
+
+/** The ui-library's `FormError`, narrowed to what we log. */
+export interface ValidationError {
+  id: string
+  /** Locale-independent reason, e.g. `REQUIRED`. Older ui-library versions omit it. */
+  type?: string
+  /** The translated message shown to the patient. Never logged. */
+  error?: string
 }
 
 interface UseFormProgressTrackingParams {
@@ -44,6 +55,11 @@ export interface FormProgressTracker {
   onAnswersChange: (answers: string) => void
   /** Pass every result of `evaluateDisplayConditions`. */
   onRuleResults: (results: ReadonlyArray<QuestionRuleResult>) => void
+  /**
+   * Pass the ui-library's `onValidationError` payload: validation stopped the
+   * patient (submit on a traditional form, next/submit on a conversational one).
+   */
+  onValidationError: (errors: ReadonlyArray<ValidationError>) => void
   onSubmitAttempt: () => void
   onSubmitted: () => void
 }
@@ -90,6 +106,7 @@ export const useFormProgressTracking = ({
   const hiddenIds = useRef(new Set<string>())
   const lastAnsweredId = useRef<string | undefined>(undefined)
   const submitAttempted = useRef(false)
+  const validationFailures = useRef(0)
   const submitted = useRef(false)
   const reported = useRef(false)
 
@@ -109,16 +126,21 @@ export const useFormProgressTracking = ({
     if (!observable) return shape
 
     const answered = visible.filter((q) => answers.current.has(q.id))
+    const requiredUnanswered = visible.filter(
+      (q) => q.questionConfig?.mandatory && !answers.current.has(q.id)
+    )
     const keyOf = (id?: string) => tracked.find((q) => q.id === id)?.key
 
     return {
       ...shape,
       answered_count: answered.length,
       unanswered_visible_count: visible.length - answered.length,
+      required_unanswered_count: requiredUnanswered.length,
       last_answered_question_key: keyOf(lastAnsweredId.current),
       first_unanswered_question_key: visible.find(
         (q) => !answers.current.has(q.id)
       )?.key,
+      first_required_unanswered_question_key: requiredUnanswered[0]?.key,
     }
   }
 
@@ -131,9 +153,38 @@ export const useFormProgressTracking = ({
       exit_type: exitType,
       time_on_form_ms: Date.now() - startedAt.current,
       submit_attempted: submitAttempted.current,
+      validation_failed_count: validationFailures.current,
       ...progressContext(),
     })
   }
+
+  const reportValidationFailed = (errors: ReadonlyArray<ValidationError>) => {
+    if (errors.length === 0) return
+    validationFailures.current += 1
+
+    const { answerable: tracked } = latest.current
+    // Joined into one attribute each, so they stay filterable in Sentry.
+    const keys = errors
+      .map((e) => tracked.find((q) => q.id === e.id)?.key)
+      .filter((key): key is string => Boolean(key))
+    const types = Array.from(
+      new Set(errors.map((e) => e.type).filter(Boolean))
+    ).sort()
+
+    logger.info('Form validation failed', LogEvent.FORM_VALIDATION_FAILED, {
+      ...toActivityLogContext(latest.current.activity),
+      failed_question_count: errors.length,
+      failed_question_keys: keys.join(','),
+      error_types: types.join(','),
+      validation_failure_number: validationFailures.current,
+      time_on_form_ms: Date.now() - startedAt.current,
+      ...progressContext(),
+    })
+  }
+
+  // Latest version for the memoised tracker below.
+  const reportValidationFailedRef = useRef(reportValidationFailed)
+  reportValidationFailedRef.current = reportValidationFailed
 
   // Latest version for the listeners, which are registered once.
   const reportAbandonedRef = useRef(reportAbandoned)
@@ -183,6 +234,9 @@ export const useFormProgressTracking = ({
         hiddenIds.current = new Set(
           results.filter((r) => !r.satisfied).map((r) => r.question_id)
         )
+      },
+      onValidationError: (errors) => {
+        reportValidationFailedRef.current(errors)
       },
       onSubmitAttempt: () => {
         submitAttempted.current = true
