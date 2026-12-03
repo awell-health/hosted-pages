@@ -96,7 +96,7 @@ export const useSubmitForm = (activity: Activity): UseFormActivityHook => {
           contexts: {
             activity: toActivityLogContext(activity),
             form: {
-              answer_count: response.length,
+              answer_count: response?.length,
             },
             graphql: {
               query: 'SubmitFormResponse',
@@ -110,7 +110,7 @@ export const useSubmitForm = (activity: Activity): UseFormActivityHook => {
         LogEvent.FORM_SUBMISSION_FAILED,
         {
           ...toActivityLogContext(activity),
-          answer_count: response.length,
+          answer_count: response?.length,
           error: serializeError(error),
         }
       )

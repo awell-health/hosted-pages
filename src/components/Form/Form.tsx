@@ -112,7 +112,7 @@ export const Form: FC<FormProps> = ({ activity }) => {
       Sentry.logger?.info('Evaluating form rules', {
         category: 'evaluate_form_rules',
         form_id: activity.object.id,
-        answer_count: response.length,
+        answer_count: response?.length,
         session_id: session?.id,
         organization_slug: session?.organization_slug,
       })
@@ -173,7 +173,7 @@ export const Form: FC<FormProps> = ({ activity }) => {
       Sentry.logger?.info('Submitting form', {
         category: 'submit_form',
         form_id: activity.object.id,
-        answer_count: response.length,
+        answer_count: response?.length,
         session_id: session?.id,
         organization_slug: session?.organization_slug,
       })
