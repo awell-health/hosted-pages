@@ -370,6 +370,7 @@ export const Form: FC<FormProps> = ({ activity }) => {
             evaluateDisplayConditions={handleEvaluateFormRulesDebounced}
             storedAnswers={initialAnswersFromLocalStorage}
             onAnswersChange={handleOnAnswersChange}
+            onValidationError={progress.onValidationError}
             autosaveAnswers={autosaveAnswers}
             onFileUpload={handleFileUpload}
           />
@@ -384,6 +385,7 @@ export const Form: FC<FormProps> = ({ activity }) => {
             evaluateDisplayConditions={handleEvaluateFormRules}
             storedAnswers={initialAnswersFromLocalStorage}
             onAnswersChange={handleOnAnswersChange}
+            onValidationError={progress.onValidationError}
             autoProgress={branding?.hosted_page_auto_progress ?? false}
             autosaveAnswers={autosaveAnswers}
             showProgressBar={theme.form.showProgressBar}
