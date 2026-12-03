@@ -16,6 +16,10 @@ import {
   HostedSessionError,
   captureHostedSessionError,
 } from '../../../utils/errors'
+import {
+  toActivitiesLogContext,
+  toActivityLogContext,
+} from '../../../utils/activityLogContext'
 import { LogEvent, logger } from '../../../utils/logging'
 import { Activity, ActivityStatus } from '../types'
 import { ActivityContext, ActivityContextInterface } from './ActivityContext'
@@ -106,10 +110,9 @@ export const ActivityProvider: FC<ActivityProviderProps> = ({ children }) => {
     // get current from the list, it may be updated
     const current = activities.find(({ id }) => id === currentActivity?.id)
     logger.info('Activities list changed', LogEvent.ACTIVITIES_LIST_CHANGED, {
-      activities,
-      prevCurrentActivity: currentActivity,
-      nextCurrentActivity: current,
-      numberOfActivities: activities.length,
+      ...toActivitiesLogContext(activities),
+      prev_current_activity_id: currentActivity?.id,
+      next_current_activity_id: current?.id,
     })
 
     // try and change current activity if it's not active
@@ -146,8 +149,8 @@ export const ActivityProvider: FC<ActivityProviderProps> = ({ children }) => {
             `No active activity found after ${pollingTimeout}ms, setting state to no-active-activity`,
             LogEvent.ACTIVITY_NO_ACTIVE_FOUND,
             {
-              currentActivity,
-              activities,
+              ...toActivityLogContext(currentActivity),
+              ...toActivitiesLogContext(activities),
               pollingTimeout,
             }
           )
@@ -165,8 +168,8 @@ export const ActivityProvider: FC<ActivityProviderProps> = ({ children }) => {
             `No active activity found after ${MAX_POLLING_TIMEOUT}ms, setting state to no-active-activity`,
             LogEvent.ACTIVITY_NO_ACTIVE_FOUND,
             {
-              currentActivity,
-              activities,
+              ...toActivityLogContext(currentActivity),
+              ...toActivitiesLogContext(activities),
             }
           )
           setState('no-active-activity')
@@ -191,9 +194,7 @@ export const ActivityProvider: FC<ActivityProviderProps> = ({ children }) => {
     logger.info(
       `Current activity changed to ${currentActivity?.id} (${currentActivity?.object.type} - ${currentActivity?.object.name})`,
       LogEvent.ACTIVITY_CHANGED,
-      {
-        currentActivity,
-      }
+      toActivityLogContext(currentActivity)
     )
     if (!isNil(currentActivity)) {
       setState('active-activity-found')

@@ -22,6 +22,7 @@ import {
 import { SESSION_POLL_INTERVAL_MS } from '../../config/polling'
 import { Maybe } from '../../types'
 import { SessionMetadata } from '../../types/generated/types-orchestration'
+import { toSessionLogContext } from '../../utils/activityLogContext'
 import { LogEvent, logger } from '../../utils/logging'
 import { type CustomTheme, getTheme } from './branding'
 import { isTerminalSessionStatus } from './terminalSession'
@@ -163,14 +164,14 @@ const useHostedSessionValue = (): UseHostedSessionHook => {
   const organizationSlug = hostedSession?.organization_slug
   const pathwayId = hostedSession?.pathway_id
   const stakeholderId = hostedSession?.stakeholder?.id
-  const stakeholderName = hostedSession?.stakeholder?.name
   const stakeholderType = hostedSession?.stakeholder?.type
-  const successUrl = hostedSession?.success_url
-  const cancelUrl = hostedSession?.cancel_url
   const branding = data?.hostedSession?.branding
 
   // Set Sentry tags, context, and extras only when session ID changes
-  // This prevents re-running on every poll/refetch
+  // This prevents re-running on every poll/refetch.
+  // These ride on every error event for the session, so they identify it by id
+  // only: no stakeholder name and no success/cancel URLs, which integrators may
+  // build from patient identifiers.
   useEffect(() => {
     if (!sessionId || !hostedSession) return
 
@@ -192,28 +193,22 @@ const useHostedSessionValue = (): UseHostedSessionHook => {
     Sentry.setContext('session', {
       id: sessionId,
       pathway_id: pathwayId,
-      success_url: successUrl,
-      cancel_url: cancelUrl,
       organization_slug: organizationSlug,
     })
     Sentry.setContext('stakeholder', {
       id: stakeholderId,
-      name: stakeholderName,
       type: stakeholderType,
     })
     Sentry.setExtras({
-      hostedSession,
+      hostedSession: toSessionLogContext(hostedSession),
       branding,
     })
   }, [
     sessionId,
     pathwayId,
     stakeholderId,
-    stakeholderName,
     stakeholderType,
     organizationSlug,
-    successUrl,
-    cancelUrl,
     hostedSession,
     branding,
   ])
