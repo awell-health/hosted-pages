@@ -10,6 +10,7 @@ import {
   captureHostedSessionError,
   serializeError,
 } from '../../utils/errors'
+import { toActivityLogContext } from '../../utils/activityLogContext'
 import { LogEvent, logger } from '../../utils/logging'
 import { HostedSessionStatus } from '../../types/generated/types-orchestration'
 import { useHostedSession } from '../useHostedSession'
@@ -42,10 +43,7 @@ export const useSubmitChecklist = (activity: Activity): UseChecklistHook => {
     logger.info(
       `Submitting checklist for activity ${activity.object.name}`,
       LogEvent.CHECKLIST_SUBMITTING,
-      {
-        activity,
-        variables,
-      }
+      toActivityLogContext(activity)
     )
     try {
       await submitChecklist({
@@ -57,9 +55,7 @@ export const useSubmitChecklist = (activity: Activity): UseChecklistHook => {
       logger.info(
         `Checklist ${activity.object.name} submitted successfully`,
         LogEvent.CHECKLIST_SUBMITTED,
-        {
-          activity,
-        }
+        toActivityLogContext(activity)
       )
     } catch (error: any) {
       if (
@@ -78,10 +74,9 @@ export const useSubmitChecklist = (activity: Activity): UseChecklistHook => {
           activityId: activity.id,
           originalError: error,
           contexts: {
-            activity,
+            activity: toActivityLogContext(activity),
             graphql: {
               query: 'SubmitChecklist',
-              variables: JSON.stringify(variables),
             },
           },
         }
@@ -91,8 +86,7 @@ export const useSubmitChecklist = (activity: Activity): UseChecklistHook => {
         `Failed to submit checklist for activity ${activity.object.name}`,
         LogEvent.CHECKLIST_SUBMITTING_FAILED,
         {
-          activity,
-          variables,
+          ...toActivityLogContext(activity),
           error: serializeError(error),
         }
       )

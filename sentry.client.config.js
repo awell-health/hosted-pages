@@ -4,6 +4,7 @@
 
 import * as Sentry from '@sentry/nextjs'
 import { HostedSessionError } from './src/utils/errors'
+import { scrubEvent, scrubLog } from './src/utils/sentryScrubbing'
 
 const SENTRY_DSN = process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN
 
@@ -46,7 +47,12 @@ Sentry.init({
         (response) => (response.value = '*'.repeat(response.value.length))
       )
     }
-    return event
+    // Patient data must never leave the browser/server through Sentry:
+    // strip it from contexts and extra, whatever the call site attached.
+    return scrubEvent(event)
+  },
+  beforeSendLog(log) {
+    return scrubLog(log)
   },
   integrations: [
     Sentry.replayIntegration({
