@@ -45,6 +45,7 @@ import {
 import { HostedSessionStatus } from '../src/types/generated/types-orchestration'
 import { validateLocale } from '../src/utils'
 import { serializeError } from '../src/utils/errors'
+import { toSessionLogContext } from '../src/utils/activityLogContext'
 import { LogEvent, logger } from '../src/utils/logging'
 import { NextPageWithLayout } from './_app'
 
@@ -278,10 +279,11 @@ const Home: NextPageWithLayout = () => {
         resetNetworkErrorCount()
         setNetworkError(false)
         setShowInvalidSession(false)
-        logger.info('Hosted session is completed', LogEvent.SESSION_COMPLETED, {
-          sessionStatus: session?.status,
-          session,
-        })
+        logger.info(
+          'Hosted session is completed',
+          LogEvent.SESSION_COMPLETED,
+          toSessionLogContext(session)
+        )
         Sentry.logger?.info('Session completed', {
           category: 'session_complete',
           organization_slug: session?.organization_slug,
@@ -293,10 +295,11 @@ const Home: NextPageWithLayout = () => {
         resetNetworkErrorCount()
         setNetworkError(false)
         setShowInvalidSession(false)
-        logger.info('Hosted session is expired', LogEvent.SESSION_EXPIRED, {
-          sessionStatus: session?.status,
-          session,
-        })
+        logger.info(
+          'Hosted session is expired',
+          LogEvent.SESSION_EXPIRED,
+          toSessionLogContext(session)
+        )
         Sentry.logger?.info('Session expired', {
           category: 'session_expire',
           organization_slug: session?.organization_slug,
@@ -307,9 +310,11 @@ const Home: NextPageWithLayout = () => {
       default: {
         terminalFinalizationRef.current = undefined
         setTerminalWriteError(undefined)
-        logger.info('Hosted session is ongoing', LogEvent.SESSION_ONGOING, {
-          session,
-        })
+        logger.info(
+          'Hosted session is ongoing',
+          LogEvent.SESSION_ONGOING,
+          toSessionLogContext(session)
+        )
         return
       }
     }

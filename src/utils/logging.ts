@@ -11,6 +11,10 @@ export enum LogEvent {
   FORM_LOADING = 'FORM_LOADING',
   FORM_FETCH_FAILED = 'FORM_FETCH_FAILED',
   FORM_RULE_EVALUATION_FAILED = 'FORM_RULE_EVALUATION_FAILED',
+  /** A form was rendered: its shape and any progress restored from autosave. */
+  FORM_VIEWED = 'FORM_VIEWED',
+  /** The patient left an unsubmitted form: how far they got and where they stopped. */
+  FORM_ABANDONED = 'FORM_ABANDONED',
 
   SESSION_ONGOING = 'SESSION_ONGOING',
   SESSION_EXPIRED = 'SESSION_EXPIRED',

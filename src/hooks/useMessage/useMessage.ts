@@ -8,6 +8,7 @@ import {
   HostedSessionError,
   captureHostedSessionError,
 } from '../../utils/errors'
+import { toActivityLogContext } from '../../utils/activityLogContext'
 import { LogEvent, logger } from '../../utils/logging'
 import { HostedSessionStatus } from '../../types/generated/types-orchestration'
 import { useHostedSession } from '../useHostedSession'
@@ -88,9 +89,7 @@ export const useMessage = (activity: Activity): UseMessageActivityHook => {
       logger.info(
         `Message ${message_id} marked as read successfully for activity ${activity.object.name}`,
         LogEvent.MESSAGE_MARKED_AS_READ,
-        {
-          activity,
-        }
+        toActivityLogContext(activity)
       )
     } catch (error: any) {
       if (
@@ -120,7 +119,7 @@ export const useMessage = (activity: Activity): UseMessageActivityHook => {
         `Failed to mark message ${message_id} as read for activity ${activity.object.name}`,
         LogEvent.MESSAGE_MARKING_AS_READ_FAILED,
         {
-          activity,
+          ...toActivityLogContext(activity),
           error: error instanceof Error ? error.message : String(error),
         }
       )
