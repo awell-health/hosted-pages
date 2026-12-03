@@ -4,6 +4,7 @@
 
 import * as Sentry from '@sentry/nextjs'
 import { HostedSessionError } from './src/utils/errors'
+import { scrubEvent, scrubLog } from './src/utils/sentryScrubbing'
 
 const SENTRY_DSN = process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN
 
@@ -46,7 +47,13 @@ Sentry.init({
         (response) => (response.value = '*'.repeat(response.value.length))
       )
     }
-    return event
+    // Filter known patient-data keys (see src/utils/sentryScrubbing.ts) from
+    // contexts and extra. A safety net for call sites, not a guarantee: data
+    // under other keys still needs to be kept out at the call site.
+    return scrubEvent(event)
+  },
+  beforeSendLog(log) {
+    return scrubLog(log)
   },
   integrations: [
     Sentry.replayIntegration({
