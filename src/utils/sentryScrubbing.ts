@@ -33,23 +33,30 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> => {
   return prototype === Object.prototype || prototype === null
 }
 
-const scrub = (value: unknown, seen: WeakSet<object>): unknown => {
+/**
+ * `copies` maps each original object to its scrubbed copy. The copy is
+ * registered before its children are visited, so an object that appears twice
+ * (or inside a cycle) resolves to the same filtered copy, never the original.
+ */
+const scrub = (value: unknown, copies: WeakMap<object, unknown>): unknown => {
+  if (!Array.isArray(value) && !isPlainObject(value)) return value
+
+  const existing = copies.get(value)
+  if (existing !== undefined) return existing
+
   if (Array.isArray(value)) {
-    if (seen.has(value)) return value
-    seen.add(value)
-    return value.map((item) => scrub(item, seen))
+    const copy: unknown[] = []
+    copies.set(value, copy)
+    for (const item of value) copy.push(scrub(item, copies))
+    return copy
   }
 
-  if (!isPlainObject(value)) return value
-  if (seen.has(value)) return value
-  seen.add(value)
-
-  return Object.fromEntries(
-    Object.entries(value).map(([key, nested]) => [
-      key,
-      SENSITIVE_KEYS.has(key) ? FILTERED : scrub(nested, seen),
-    ])
-  )
+  const copy: Record<string, unknown> = {}
+  copies.set(value, copy)
+  for (const [key, nested] of Object.entries(value)) {
+    copy[key] = SENSITIVE_KEYS.has(key) ? FILTERED : scrub(nested, copies)
+  }
+  return copy
 }
 
 /**
@@ -57,7 +64,7 @@ const scrub = (value: unknown, seen: WeakSet<object>): unknown => {
  * and other class instances are passed through untouched.
  */
 export const scrubSensitive = <T>(value: T): T =>
-  scrub(value, new WeakSet()) as T
+  scrub(value, new WeakMap()) as T
 
 /** For `beforeSend`: scrubs an error event's `contexts` and `extra`. */
 export const scrubEvent = <T extends { contexts?: unknown; extra?: unknown }>(

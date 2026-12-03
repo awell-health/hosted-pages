@@ -47,8 +47,9 @@ Sentry.init({
         (response) => (response.value = '*'.repeat(response.value.length))
       )
     }
-    // Patient data must never leave the browser/server through Sentry:
-    // strip it from contexts and extra, whatever the call site attached.
+    // Filter known patient-data keys (see src/utils/sentryScrubbing.ts) from
+    // contexts and extra. A safety net for call sites, not a guarantee: data
+    // under other keys still needs to be kept out at the call site.
     return scrubEvent(event)
   },
   beforeSendLog(log) {

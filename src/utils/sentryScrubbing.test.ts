@@ -56,10 +56,34 @@ describe('scrubSensitive', () => {
     expect(input.activity.indirect_object.name).toBe('Jane Doe')
   })
 
-  it('survives circular references', () => {
-    const node: Record<string, unknown> = { id: 'n' }
+  it('filters an object every time it appears, not just the first', () => {
+    const activity = {
+      id: 'act-1',
+      indirect_object: { id: 'pat-1', name: 'Jane Doe' },
+    }
+
+    const scrubbed = scrubSensitive({
+      currentActivity: activity,
+      activities: [activity],
+    })
+
+    expect(scrubbed.currentActivity.indirect_object).toBe(FILTERED)
+    expect(scrubbed.activities[0].indirect_object).toBe(FILTERED)
+    expect(JSON.stringify(scrubbed)).not.toContain('Jane Doe')
+  })
+
+  it('scrubs inside a circular reference and keeps the cycle', () => {
+    const node: Record<string, unknown> = {
+      id: 'n',
+      indirect_object: { name: 'Jane Doe' },
+    }
     node.self = node
-    expect(() => scrubSensitive(node)).not.toThrow()
+
+    const scrubbed = scrubSensitive(node) as Record<string, any>
+
+    expect(scrubbed.indirect_object).toBe(FILTERED)
+    expect(scrubbed.self).toBe(scrubbed)
+    expect(scrubbed.self.indirect_object).toBe(FILTERED)
   })
 
   it('keeps Error and Date instances as they are', () => {
