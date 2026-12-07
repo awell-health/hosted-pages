@@ -31,7 +31,7 @@ export const RequestingProviderLookUp: FC<ActivityProps> = ({
   const { activity_id, fields } = activityDetails
 
   const { t } = useTranslation()
-  const { session, metadata } = useHostedSession()
+  const { session } = useHostedSession()
   const { onSubmit, isSubmitting } = useRequestingProviderLookUp()
 
   const [loading, setLoading] = useState<boolean>(false)
@@ -99,18 +99,17 @@ export const RequestingProviderLookUp: FC<ActivityProps> = ({
       setError(undefined)
       setLoading(true)
 
-      const patientObject = JSON.parse(patient)
-      const siteId = patientObject?.site.Id
-
-      const response = await fetch(
-        `/api/wp/lookup/providers/${siteId}?session=${session?.id}&pathway=${session?.pathway_id}&tenant=${metadata?.tenant_id}`,
-        {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        }
-      )
+      // The server reads the site id from this activity; sending it is not trusted.
+      const response = await fetch('/api/wp/lookup/providers', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          sessionId: session?.id,
+          activityId: activityDetails.id,
+        }),
+      })
 
       if (response.status === 404) {
         setError({
@@ -160,7 +159,7 @@ export const RequestingProviderLookUp: FC<ActivityProps> = ({
     } finally {
       setLoading(false)
     }
-  }, [patient, session, metadata, activityDetails])
+  }, [patient, session, activityDetails])
 
   useEffect(() => {
     async function fetchData() {
