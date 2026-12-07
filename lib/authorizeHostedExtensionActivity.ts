@@ -2,12 +2,14 @@ import jwt from 'jsonwebtoken'
 import { environment } from '../types'
 
 type Field = { id: string; value?: string | null }
+type Setting = { key: string; value?: string | null }
 
 export type AuthorizeExtensionActivityResult =
   | {
       ok: true
       session: { id: string; pathway_id: string; tenant_id?: string }
       fields: Field[]
+      settings: Setting[]
     }
   | { ok: false; status: 401 | 403 | 502; reason: string }
 
@@ -18,7 +20,13 @@ const QUERY = `
       metadata { tenant_id }
     }
     extensionActivityRecord(id: $id) {
-      record { pathway_id plugin_action_key fields { id value } }
+      record {
+        pathway_id
+        plugin_key
+        plugin_action_key
+        fields { id value }
+        settings { key value }
+      }
     }
   }
 `
@@ -28,16 +36,19 @@ const QUERY = `
  * session id alone proves nothing, because /api/session signs a token for any
  * id. This asks orchestration, with that session's own token, whether the
  * session is active and whether the activity is in its care flow and is the
- * expected action. Callers read customer-specific values from `fields`, never
- * from the request.
+ * expected action. Callers read customer-specific values from `fields` and
+ * `settings`, never from the request.
  */
 export async function authorizeHostedExtensionActivity({
   sessionId,
   activityId,
+  pluginKey,
   pluginActionKey,
 }: {
   sessionId: string
   activityId: string
+  /** The extension, when its action key alone does not identify it. */
+  pluginKey?: string
   pluginActionKey: string
 }): Promise<AuthorizeExtensionActivityResult> {
   const token = jwt.sign(
@@ -92,6 +103,7 @@ export async function authorizeHostedExtensionActivity({
   if (
     !record ||
     record.pathway_id !== session.pathway_id ||
+    (pluginKey !== undefined && record.plugin_key !== pluginKey) ||
     record.plugin_action_key !== pluginActionKey
   ) {
     return { ok: false, status: 403, reason: 'activity not in session' }
@@ -105,5 +117,6 @@ export async function authorizeHostedExtensionActivity({
       tenant_id: body.data.hostedSession.metadata?.tenant_id ?? undefined,
     },
     fields: Array.isArray(record.fields) ? record.fields : [],
+    settings: Array.isArray(record.settings) ? record.settings : [],
   }
 }
