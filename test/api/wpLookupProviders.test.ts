@@ -15,9 +15,11 @@ vi.hoisted(() => {
   })
 })
 
-vi.mock('../auth', () => ({ getAccessToken: vi.fn(async () => 'p360-token') }))
+vi.mock('../../pages/api/wp/lookup/auth', () => ({
+  getAccessToken: vi.fn(async () => 'p360-token'),
+}))
 
-import handler from './index'
+import handler from '../../pages/api/wp/lookup/providers'
 
 const BODY = { sessionId: 'session-1', activityId: 'record-1' }
 const PROVIDERS = {
