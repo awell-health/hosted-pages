@@ -27,3 +27,15 @@ a {
   line-height: 1;
   margin: 1em 0;
 }
+
+/*
+ * iOS Safari zooms the page when a focused field's text is under 16px and never
+ * zooms back out. ui-library renders dropdown search inputs and, below 640px,
+ * text inputs at 14px. Keep pinch-zoom enabled; do not "fix" this with
+ * maximum-scale / user-scalable=no on the viewport.
+ */
+input:not([type='checkbox'], [type='radio'], [type='range']),
+select,
+textarea {
+  font-size: max(16px, 1em) !important;
+}
