@@ -60,6 +60,15 @@ export async function authorizeHostedExtensionActivity({
       return { ok: false, status: 401, reason: 'session rejected' }
     }
     if (!response.ok) {
+      // A token naming no session is refused while orchestration builds its
+      // context, which Apollo answers as HTTP 500 with code UNAUTHORIZED.
+      const failure = await response.json().catch(() => undefined)
+      const unauthorized = failure?.errors?.some(
+        (error: any) => error?.extensions?.code === 'UNAUTHORIZED'
+      )
+      if (unauthorized) {
+        return { ok: false, status: 401, reason: 'session not found' }
+      }
       return {
         ok: false,
         status: 502,
