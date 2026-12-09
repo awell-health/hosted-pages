@@ -36,6 +36,20 @@ type Orchestration = {
   status?: number
   session?: object | null
   record?: object | null
+  errors?: object[]
+}
+
+// What orchestration answers when the token names no session: Apollo turns
+// the AuthorizationError thrown while building the context into an HTTP 500.
+const UNKNOWN_SESSION = {
+  status: 500,
+  errors: [
+    {
+      message:
+        'Context creation failed: The hosted session the token names does not exist',
+      extensions: { code: 'UNAUTHORIZED' },
+    },
+  ],
 }
 
 let p360Urls: string[] = []
@@ -44,6 +58,7 @@ const stubFetch = ({
   status = 200,
   session = SESSION,
   record = recordFor(),
+  errors,
 }: Orchestration = {}) => {
   p360Urls = []
   vi.stubGlobal(
@@ -61,7 +76,8 @@ const stubFetch = ({
         },
         extensionActivityRecord: record && { record },
       }
-      return new Response(JSON.stringify({ data }), { status })
+      const body = errors ? { errors } : { data }
+      return new Response(JSON.stringify(body), { status })
     })
   )
 }
@@ -88,6 +104,13 @@ describe('POST /api/wp/lookup/providers', () => {
       'POST',
       BODY,
       { session: null },
+      401,
+    ],
+    [
+      'a session the token names that does not exist (HTTP 500, UNAUTHORIZED)',
+      'POST',
+      BODY,
+      UNKNOWN_SESSION,
       401,
     ],
     [
