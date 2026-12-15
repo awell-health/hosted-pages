@@ -10,11 +10,8 @@ import {
   EmbeddedCheckout as StripeEmbeddedCheckout,
 } from '@stripe/react-stripe-js'
 import { useRouter } from 'next/router'
-import { mapActionFieldsToObject, mapSettingsToObject } from '../../../utils'
-import {
-  EmbeddedCheckoutActionFields,
-  StripeExtensionSettings,
-} from '../../types'
+import { mapSettingsToObject } from '../../../utils'
+import { StripeExtensionSettings } from '../../types'
 
 interface EmbeddedCheckoutProps {
   activityDetails: ExtensionActivityRecord
@@ -31,16 +28,10 @@ export const EmbeddedCheckout: FC<EmbeddedCheckoutProps> = ({
   const router = useRouter()
   const { updateLayoutMode, resetLayoutMode } = useTheme()
 
-  const { item, mode } = useMemo(
-    () => mapActionFieldsToObject<EmbeddedCheckoutActionFields>(fields),
-    [fields]
-  )
-
   const {
     liveModePublishableKey,
     testModePublishableKey,
     mode: stripeMode,
-    hostedPagesEnvironmentVariable,
   } = useMemo(
     () => mapSettingsToObject<StripeExtensionSettings>(settings),
     [fields]
@@ -52,12 +43,10 @@ export const EmbeddedCheckout: FC<EmbeddedCheckoutProps> = ({
       headers: {
         'Content-Type': 'application/json',
       },
+      // The server reads the Stripe settings, price and mode from this activity.
       body: JSON.stringify({
-        hostedPagesSessionId: router.query.sessionId,
-        stripeMode,
-        mode,
-        item,
-        hostedPagesEnvironmentVariable,
+        sessionId: router.query.sessionId,
+        activityId: activityDetails.id,
       }),
     })
       .then((res) => res.json())
@@ -86,15 +75,17 @@ export const EmbeddedCheckout: FC<EmbeddedCheckoutProps> = ({
      * If this is set in the URL,
      * then we know it's a callback from Stripe
      */
-    const { stripeSessionId } = router.query
+    const { stripeSessionId, sessionId } = router.query
 
     if (stripeSessionId) {
-      fetch(
-        `/api/stripe/session?stripeSessionId=${stripeSessionId}&hostedPagesEnvironmentVariable=${hostedPagesEnvironmentVariable}&stripeMode=${stripeMode}`,
-        {
-          method: 'GET',
-        }
-      )
+      const query = new URLSearchParams({
+        stripeSessionId: String(stripeSessionId),
+        sessionId: String(sessionId),
+        activityId: activityDetails.id,
+      })
+      fetch(`/api/stripe/session?${query}`, {
+        method: 'GET',
+      })
         .then((res) => res.json())
         .then((data) => {
           /** Complete the activity when payment was successful */

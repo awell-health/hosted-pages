@@ -1,6 +1,45 @@
 import { toUpper } from 'lodash'
 import type { NextApiRequest, NextApiResponse } from 'next'
 import Stripe from 'stripe'
+import { authorizeHostedExtensionActivity } from '../../../lib/authorizeHostedExtensionActivity'
+
+/**
+ * Reads the Stripe inputs from the activity the hosted session owns: the
+ * secret variable and mode from the extension's settings, the price and
+ * checkout mode from the action's fields. Answers the refusal itself and
+ * returns undefined when the session or activity does not check out.
+ */
+async function checkoutOf(
+  { sessionId, activityId }: { sessionId?: unknown; activityId?: unknown },
+  res: NextApiResponse
+) {
+  if (typeof sessionId !== 'string' || typeof activityId !== 'string') {
+    res.status(401).json('Unauthorized')
+    return undefined
+  }
+  const authorization = await authorizeHostedExtensionActivity({
+    sessionId,
+    activityId,
+    pluginKey: 'stripe',
+    pluginActionKey: 'embeddedCheckout',
+  })
+  if (!authorization.ok) {
+    res.status(authorization.status).json('Unauthorized')
+    return undefined
+  }
+  const setting = (key: string) =>
+    authorization.settings.find((entry) => entry.key === key)?.value ??
+    undefined
+  const field = (id: string) =>
+    authorization.fields.find((entry) => entry.id === id)?.value ?? undefined
+  return {
+    hostedPagesSessionId: authorization.session.id,
+    hostedPagesEnvironmentVariable: setting('hostedPagesEnvironmentVariable'),
+    stripeMode: setting('mode'),
+    mode: field('mode') as Stripe.Checkout.SessionCreateParams.Mode,
+    item: field('item'),
+  }
+}
 
 export default async function handler(
   req: NextApiRequest,
@@ -9,18 +48,17 @@ export default async function handler(
   switch (req.method) {
     case 'POST':
       try {
+        const checkout = await checkoutOf(req.body ?? {}, res)
+        if (!checkout) return
         const {
           hostedPagesSessionId,
           stripeMode,
           mode,
           item,
           hostedPagesEnvironmentVariable,
-        } = req.body
+        } = checkout
 
-        /**
-         * This is hacky but it works.
-         * Ideally we can fetch obfuscated settings here from Orchestration
-         */
+        /** The secret itself stays in this deployment's environment. */
         const stripeSecret =
           process.env[
             `${hostedPagesEnvironmentVariable}_${toUpper(stripeMode)}_MODE`
@@ -54,18 +92,18 @@ export default async function handler(
       break
     case 'GET':
       try {
-        const { stripeSessionId, hostedPagesEnvironmentVariable, stripeMode } =
-          req.query
+        const { stripeSessionId } = req.query
 
         if (!stripeSessionId) {
           res.status(404).json('Missing Stripe session ID')
           return
         }
 
-        /**
-         * This is hacky but it works.
-         * Ideally we can fetch obfuscated settings here from Orchestration
-         */
+        const checkout = await checkoutOf(req.query, res)
+        if (!checkout) return
+        const { hostedPagesEnvironmentVariable, stripeMode } = checkout
+
+        /** The secret itself stays in this deployment's environment. */
         const stripeSecret =
           process.env[
             `${hostedPagesEnvironmentVariable}_${toUpper(
