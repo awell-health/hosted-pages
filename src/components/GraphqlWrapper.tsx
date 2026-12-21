@@ -7,6 +7,7 @@ import {
   createGraphQLRequestLifecycle,
   GraphQLRequestLifecycleContext,
   isNetworkConnectivityError as isFetchFailure,
+  typePolicies,
 } from '../services/graphql'
 import fragmentTypes from '../types/generated/fragment-types'
 import { useNetworkError } from '../contexts/NetworkErrorContext'
@@ -111,6 +112,7 @@ const GraphqlWrapperInner: FC<GraphqlWrapperProps> = ({ children }) => {
         onNetworkError: onNetworkError,
         cacheConfig: {
           possibleTypes: fragmentTypes.possibleTypes,
+          typePolicies,
         },
         requestLifecycle,
       }),
