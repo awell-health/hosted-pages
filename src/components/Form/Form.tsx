@@ -2,13 +2,12 @@ import { ConversationalForm, TraditionalForm } from '@awell-health/ui-library'
 import { ErrorLabels } from '@awell-health/ui-library/dist/types/hooks/useForm/types'
 import { debounce, isEmpty, isNil } from 'lodash'
 import { useTranslation } from 'next-i18next'
-import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { FC, useCallback, useEffect, useMemo, useState } from 'react'
 import useLocalStorage from 'use-local-storage'
 import { useEvaluateFormRules } from '../../hooks/useEvaluateFormRules'
 import { useFileUpload } from '../../hooks/useFileUpload'
 import { useFormProgressTracking } from '../../hooks/useFormProgressTracking'
 import { useHostedSession } from '../../hooks/useHostedSession'
-import { useKeepDropdownMenuVisible } from '../../hooks/useKeepDropdownMenuVisible'
 import { useSubmitForm } from '../../hooks/useSubmitForm'
 import { useGraphQLRequestLifecycle } from '../../services/graphql'
 import * as Sentry from '@sentry/nextjs'
@@ -62,8 +61,6 @@ export const Form: FC<FormProps> = ({ activity }) => {
   const [getGcsSignedUrl] = useFileUpload()
   const requestLifecycle = useGraphQLRequestLifecycle()
   const isSessionActive = session?.status === HostedSessionStatus.Active
-  const formContainerRef = useRef<HTMLDivElement>(null)
-  useKeepDropdownMenuVisible(formContainerRef)
 
   useEffect(() => {
     if (activity.inputs?.type === ActivityInputType.Form) {
@@ -360,7 +357,6 @@ export const Form: FC<FormProps> = ({ activity }) => {
     <>
       {isSubmitting && <LoadingPage />}
       <div
-        ref={formContainerRef}
         hidden={isSubmitting}
         style={{ display: isSubmitting ? undefined : 'contents' }}
       >
