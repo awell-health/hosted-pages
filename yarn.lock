@@ -142,10 +142,10 @@
     tailwindcss-animate "^1.0.7"
     zod "^3.21.4"
 
-"@awell-health/ui-library@0.1.155":
-  version "0.1.155"
-  resolved "https://registry.yarnpkg.com/@awell-health/ui-library/-/ui-library-0.1.155.tgz#d1634ce32dbad814bb3850e8d1a1cd37fcb6ec38"
-  integrity sha512-s46jTEmXB748Qu8stLQNE9ldwRww1if/Myo60jICmEJPqH8Lw5YO1sXro7UvEdQs+kf3lZKZbtuem/AuyGpjmA==
+"@awell-health/ui-library@0.1.157":
+  version "0.1.157"
+  resolved "https://registry.yarnpkg.com/@awell-health/ui-library/-/ui-library-0.1.157.tgz#3ba53286741395adb152909dc9f161453389cb8c"
+  integrity sha512-KqCdAm2qjh2hul03M59/+BqHNPda5djUipHtPrLYRjEq19pDoAhYMKYab2npnVo/x6dtOzVEy0MNXdaa1ux6eQ==
   dependencies:
     "@awell-health/design-system" "0.16.9"
     "@calcom/embed-react" "^1.5.1"
